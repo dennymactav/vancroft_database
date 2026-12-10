@@ -1,0 +1,38 @@
+CREATE TABLE concierge_requests (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT UNSIGNED NULL,
+
+    request_type VARCHAR(100) NOT NULL,
+    subject VARCHAR(255) NULL,
+    description TEXT NOT NULL,
+
+    priority ENUM('low', 'medium', 'high', 'urgent') DEFAULT 'medium',
+
+    status ENUM(
+        'pending',
+        'assigned',
+        'in_progress',
+        'completed',
+        'cancelled'
+    ) DEFAULT 'pending',
+
+    assigned_to BIGINT UNSIGNED NULL,
+
+    contact_name VARCHAR(150) NULL,
+    contact_email VARCHAR(255) NULL,
+    contact_phone VARCHAR(30) NULL,
+
+    requested_date DATE NULL,
+    requested_time TIME NULL,
+
+    notes TEXT NULL,
+
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ON UPDATE CURRENT_TIMESTAMP,
+
+    INDEX idx_user_id (user_id),
+    INDEX idx_status (status),
+    INDEX idx_priority (priority),
+    INDEX idx_request_type (request_type)
+);

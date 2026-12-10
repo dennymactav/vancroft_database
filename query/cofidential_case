@@ -1,0 +1,53 @@
+CREATE TABLE confidential_case_management (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+
+    case_number VARCHAR(50) NOT NULL UNIQUE,
+    title VARCHAR(255) NOT NULL,
+    description TEXT NOT NULL,
+
+    client_id BIGINT UNSIGNED NULL,
+    assigned_to BIGINT UNSIGNED NULL,
+
+    case_type VARCHAR(100) NOT NULL,
+
+    priority ENUM(
+        'Low',
+        'Medium',
+        'High',
+        'Critical'
+    ) DEFAULT 'Medium',
+
+    status ENUM(
+        'Open',
+        'Under Review',
+        'In Progress',
+        'Resolved',
+        'Closed',
+        'Archived'
+    ) DEFAULT 'Open',
+
+    confidentiality_level ENUM(
+        'Confidential',
+        'Highly Confidential',
+        'Restricted'
+    ) DEFAULT 'Confidential',
+
+    incident_date DATE NULL,
+    due_date DATE NULL,
+
+    resolution TEXT NULL,
+    internal_notes TEXT NULL,
+
+    created_by BIGINT UNSIGNED NULL,
+    updated_by BIGINT UNSIGNED NULL,
+
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ON UPDATE CURRENT_TIMESTAMP,
+
+    INDEX idx_case_number (case_number),
+    INDEX idx_status (status),
+    INDEX idx_priority (priority),
+    INDEX idx_client (client_id),
+    INDEX idx_assigned (assigned_to)
+);

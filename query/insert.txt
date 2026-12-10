@@ -1,0 +1,18 @@
+INSERT INTO concierge_requests (
+    user_id,
+    request_type,
+    subject,
+    description,
+    priority,
+    contact_name,
+    contact_phone
+)
+VALUES (
+    1,
+    'Restaurant Reservation',
+    'Dinner Reservation',
+    'Reserve a table for 4 people at 7:00 PM.',
+    'high',
+    'John Doe',
+    '+1 234 567 890'
+);
