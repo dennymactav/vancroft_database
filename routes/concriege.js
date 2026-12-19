@@ -32,17 +32,20 @@ const concriege_data = async (req, res) => {
 
 const register = async (req, res) => {
     try {
-        const { id, user_id, subject, description, assigned_to, client_name, contact_email, contact_phone, requested_date, case_name, requested_time, created_at, updated_at, client_id, lawyer_id, lawyer_name } = req.body;
+        const { id, user_id, subject, description, assigned_to, client_name, contact_email, contact_phone, requested_date, case_name, requested_time, created_at, updated_at, client_id, lawyer_id, lawyer_name,lawyer_price } = req.body;
         // Compress with Sharp
         var user;
+          console.log('exist concriege',JSON.stringify(req.body));
+ 
 
     // const exist = await concriege_list.findByData(lawyer_id,client_id);
         //console.log('exist',JSON.stringify(exist));
         const exist = await concriege_list.findByData({ lawyer_id, client_id });
-
+       
         // Update if it already exists
         if (exist) {
           const updated=  await concriege_list.update(exist.id, req.body);
+          console.log('updated concriege',JSON.stringify(updated));
             //const updated = await concriege_list.findByData({ lawyer_id, client_id });
 
             return res.status(200).json({

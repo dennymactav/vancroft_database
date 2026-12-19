@@ -58,12 +58,12 @@ const insertLawyer = async (req, res) => {
         // Sequelize will generate the auto-increment ID
         const create = await Lawyer.create(req.body);
 
-        const lawyerId = create.id;
+        const lawyer_id = create.id;
 
         // 2. Create folder using generated ID
         const lawyerDir = path.join(
             baseUploadDir,
-            String(lawyerId)
+            String(lawyer_id)
         );
 
         fs.mkdirSync(lawyerDir, { recursive: true });
@@ -83,14 +83,14 @@ const insertLawyer = async (req, res) => {
                 fs.renameSync(oldPath, newPath);
 
                 newFilePaths.push(
-                    `/uploads/lawyer-documents/${lawyerId}/${file.filename}`
+                    `/uploads/lawyer-documents/${lawyer_id}/${file.filename}`
                 );
             }
 
             // 4. Save paths into database
             create.documents = JSON.stringify(newFilePaths);
             const documents = JSON.stringify(newFilePaths);
-            await Lawyer.update(lawyerId, {'documents': documents});
+            await Lawyer.update(lawyer_id, {'documents': documents});
                 
             
 

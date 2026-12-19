@@ -1,5 +1,5 @@
 const pool = require('../config/db');
-const ALLOWED_COLUMNS = ['id', 'user_id', 'subject', 'description', 'assigned_to', 'client_name', 'contact_email', 'contact_phone', 'requested_date', 'requested_time', 'case_name', 'created_at', 'updated_at', 'client_id', 'lawyer_name', 'avatar', 'lawyer_id','status','total_cost'];
+const ALLOWED_COLUMNS = ['id', 'user_id', 'subject', 'description', 'assigned_to', 'client_name', 'contact_email', 'contact_phone', 'requested_date', 'requested_time', 'case_name', 'created_at', 'updated_at', 'client_id', 'lawyer_name', 'avatar', 'lawyer_id','status','total_cost','lawyer_price'];
 
 // Columns from concierge_requests, prefixed with the "c" alias
 const REQUEST_SELECT = ALLOWED_COLUMNS.map(col => `c.${col}`).join(', ');

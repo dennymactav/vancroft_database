@@ -48,10 +48,10 @@ const ChatList = {
     },
 
     // Look up an existing thread for this lawyer/client pair
-    async findByLawyerAndClient(lawyerId, clientId) {
+    async findByLawyerAndClient(lawyer_id, clientId) {
         const [rows] = await pool.execute(
             'SELECT * FROM chat_list WHERE lawyer_id = ? AND client_id = ? LIMIT 1',
-            [lawyerId, clientId]
+            [lawyer_id, clientId]
         );
         return rows[0] || null;
     },

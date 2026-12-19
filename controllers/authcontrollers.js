@@ -59,8 +59,8 @@ const processAvatar = async (file, userId) => {
 
     return filename;
 };
-const ImageLawyer = async (file, LawyerId) => {
-    const dir = path.join(LAWYER_DIR, String(LawyerId));
+const ImageLawyer = async (file, lawyer_id) => {
+    const dir = path.join(LAWYER_DIR, String(lawyer_id));
     await fs.promises.mkdir(dir, { recursive: true });
 
     const filename = safeName(file.originalname);
@@ -77,7 +77,7 @@ const ImageLawyer = async (file, LawyerId) => {
 
 const register = async (req, res) => {
     try {
-        const { username, email, password, role ,lawyerId } = req.body;
+        const { username, email, password, role ,lawyer_id } = req.body;
       
         const userExists = await User.findByEmail(email);
         if (userExists) {
@@ -143,7 +143,7 @@ const register = async (req, res) => {
 
 const registerLawyer = async (req, res) => {
     try {
-        const { username, email, password,role ,lawyerId} = req.body;
+        const { username, email, password,role ,lawyer_id} = req.body;
         console.log('Received registration data:', { username, email, password });
 
         const userExists = await User.findByEmail(email);
@@ -160,7 +160,7 @@ const registerLawyer = async (req, res) => {
             password,
             role
         });
-          const update_lawyer = await Lawyer.update(lawyerId, {userid: user.id});
+          const update_lawyer = await Lawyer.update(lawyer_id, {userid: user.id});
         console.log('Lawyer updated with user ID:', update_lawyer);
 
 

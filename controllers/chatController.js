@@ -12,6 +12,46 @@ const CONCRIEGE_SELECT = [
     `id`, `user_id`, `subject`, `description`, `assigned_to`, `client_name`, `contact_email`, `contact_phone`, `requested_date`, `requested_time`, `case_name`, `created_at`, `updated_at`, `client_id`, `lawyer_id`, `lawyer_name`, `avatar`, `status`, `total_cost`];
 
 
+// ───────── Shared SQL fragments for "latest concierge request per pair" ─────────
+
+// Full datetime string "YYYY-MM-DD HH:mm:ss" built from requested_date + requested_time.
+// No timezone suffix, so Flutter's _toClockZone treats it as server time.
+// Falls back to the date of updated_at if requested_date is NULL.
+const REQUEST_DATETIME_SQL = `
+  DATE_FORMAT(
+    TIMESTAMP(
+      COALESCE(cr.requested_date, DATE(cr.updated_at)),
+      cr.requested_time
+    ),
+    '%Y-%m-%d %H:%i:%s'
+  )
+`;
+
+// Only consider requests that actually have a requested_time, so a newer
+// request with a NULL time can't hide the real one.
+// Add e.g.  AND x.status IN ('paid', 'accepted')  if only some requests should count.
+const LATEST_REQUEST_JOIN_SQL1 = `
+  LEFT JOIN concierge_requests cr
+    ON cr.id = (
+      SELECT MAX(x.id)
+      FROM concierge_requests x
+      WHERE x.lawyer_id = c.lawyer_id
+        AND x.client_id = c.client_id
+        AND x.requested_time IS NOT NULL
+    )
+`;
+const LATEST_REQUEST_JOIN_SQL = `
+  LEFT JOIN concierge_requests cr
+    ON cr.id = (
+      SELECT MAX(x.id)
+      FROM concierge_requests x
+      WHERE x.lawyer_id = c.lawyer_id
+        AND x.client_id = c.client_id
+        AND x.requested_time IS NOT NULL
+    )
+`;
+
+
 // GET /chatList -> used by getList("chatList") to populate the sidebar
 async function listChats(req, res) {
   try {
@@ -379,12 +419,23 @@ async function getChatMessagesLawyer(req, res) {
 
     const fromClause = `
       FROM chat_list c
+  JOIN list_lawyer l
+    ON l.id = c.lawyer_id
+  LEFT JOIN concierge_requests cr
+    ON cr.client_id = c.client_id
+   OR cr.lawyer_id = l.id      -- adjust to l.userid / cr.user_id per your data
+  WHERE ${conditions.join(" AND ")}
+`;
+    const fromClause1 = `
+  FROM chat_list c
+  JOIN list_lawyer l
+    ON l.id = c.lawyer_id
       LEFT JOIN concierge_requests cr
         ON cr.id = (
           SELECT MAX(x.id)
           FROM concierge_requests x
-          WHERE x.lawyer_id = c.lawyer_id
-            AND x.client_id = c.client_id
+    WHERE x.client_id = c.client_id
+      AND  x.lawyer_id = c.lawyer_id
         )
     RIGHT JOIN list_lawyer l
         ON  c.lawyer_id = l.id
@@ -394,45 +445,29 @@ async function getChatMessagesLawyer(req, res) {
     const query = `
       SELECT
         c.*,
-        cr.id             AS request_id,
-        cr.user_id        AS request_user_id,
-        cr.subject        AS request_subject,
-        cr.description    AS request_description,
-        cr.assigned_to    AS request_assigned_to,
-        cr.client_name    AS request_client_name,
-        cr.contact_email  AS request_contact_email,
-        cr.contact_phone  AS request_contact_phone,
-        cr.requested_date AS request_requested_date,
-        cr.requested_time AS request_time,
-        cr.case_name      AS request_case_name,
-        cr.lawyer_name    AS request_lawyer_name,
-        cr.avatar         AS request_avatar,
-        cr.status         AS request_status,
-        cr.total_cost     AS request_total_cost,
-        cr.created_at     AS request_created_at,
-        cr.updated_at     AS request_updated_at,
-
-        l.id              AS lawyer_id,
-        l.username        AS lawyer_username,
-        l.email           AS lawyer_email,
-        l.case_counts     AS lawyer_case_counts,
-        l.name            AS lawyer_profile_name,
-        l.role            AS lawyer_role,
-        l.created_at      AS lawyer_created_at,
-        l.avatar          AS lawyer_avatar,
-        l.skill           AS lawyer_skill,
-        l.price           AS lawyer_price,
-        l.userid          AS lawyer_userid,
-        l.status_payment  AS lawyer_status_payment,
-        l.address         AS lawyer_address,
-        l.status_available AS lawyer_status_available,
-        l.documents       AS lawyer_documents,
-        l.start           AS lawyer_start,
-        l.join_date       AS lawyer_join_date,
-        l.university      AS lawyer_university,
-        l.isOnline        AS lawyer_is_online,
-        l.isPicked        AS lawyer_is_picked,
-        l.payment_id      AS lawyer_payment_id
+    cr.id              AS request_id,
+    cr.user_id         AS request_user_id,
+    cr.subject         AS request_subject,
+    cr.description     AS request_description,
+    cr.assigned_to     AS request_assigned_to,
+    cr.client_name     AS request_client_name,
+    cr.contact_email   AS request_contact_email,
+    cr.contact_phone   AS request_contact_phone,
+    cr.requested_time  AS request_time,
+    cr.lawyer_price      AS price,
+    cr.case_name       AS request_case_name,
+    cr.lawyer_name     AS request_lawyer_name,
+    cr.avatar          AS request_avatar,
+    cr.status          AS request_status,
+    cr.requested_time     AS request_time,
+    cr.requested_date     AS request_date,
+    cr.total_cost      AS request_total_cost,
+    cr.created_at      AS request_created_at,
+    cr.updated_at      AS request_updated_at,
+    l.id              AS lawyer_row_id,
+    l.userid         AS lawyer_user_id,
+    l.name             AS lawyer_display_name,
+    l.isOnline         AS lawyer_is_online
       ${fromClause}
       ORDER BY c.last_message_at DESC
       LIMIT ${limit} OFFSET ${offset}
@@ -455,7 +490,9 @@ console.log('get lawyer messages'+rows[0]?.lawyer_price, Object.keys(rows[0] || 
 const CHAT_WITH_REQUEST_SELECT = `
   SELECT
     c.*,
-    cr.requested_time AS request_time,
+    cr.requested_date AS request_date,
+    cr.requested_time AS request_time_only,
+    ${REQUEST_DATETIME_SQL} AS request_time,
     cr.case_name      AS request_case_name,
     cr.lawyer_name    AS request_lawyer_name,
     cr.avatar         AS request_avatar,

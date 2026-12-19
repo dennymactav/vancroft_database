@@ -35,9 +35,9 @@ const validChatId = (c) => c !== undefined && c !== null && c !== 'null' && Stri
  *   - chat:c<client>-l<lawyer>  — Flutter (always knows both ids)
  *   - chat:<chatId>             — clients that only know the chat id
  */
-function resolveRooms({ clientId, lawyerId, chatId, userId, targetId }) {
+function resolveRooms({ clientId, lawyer_id, chatId, userId, targetId }) {
   const rooms = [];
-  if (clientId !== null && lawyerId !== null) rooms.push(`chat:c${clientId}-l${lawyerId}`);
+  if (clientId !== null && lawyer_id !== null) rooms.push(`chat:c${clientId}-l${lawyer_id}`);
   if (validChatId(chatId)) rooms.push(`chat:${chatId}`);
   if (rooms.length === 0 && targetId !== null && targetId !== undefined) {
     const [a, b] = [userId, targetId].sort((x, y) => x - y);
@@ -50,7 +50,7 @@ function resolveRooms({ clientId, lawyerId, chatId, userId, targetId }) {
 function ensureRooms(socket, payload = {}) {
   const fromPayload = resolveRooms({
     clientId: toInt(payload.client_id),
-    lawyerId: toInt(payload.lawyer_id),
+    lawyer_id: toInt(payload.lawyer_id),
     chatId: payload.chatId ?? payload.chat_id,
     userId: socket.userId,
     targetId: socket.targetId ?? null,
