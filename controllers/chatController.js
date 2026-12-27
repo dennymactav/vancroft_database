@@ -528,12 +528,12 @@ async function getChatMessages(req, res) {
        ORDER BY c.id ASC`,
       [lawyer_id, client_id]
     );
-    console.log("getChatMessages result:", rows); // Log the raw result for debugging
+     // Log the raw result for debugging
 
     // Still a plain array, so Flutter's `response.data as List` keeps working.
     res.json(rows);
   } catch (err) {
-    console.error("getChatMessages error:", err);
+   // console.error("getChatMessages error:", err);
     res.status(500).json({ error: err.message });
   }
 }

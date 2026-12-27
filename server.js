@@ -21,6 +21,12 @@ const io = new Server(server, {
     },
 });
 
+app.use((req, res, next) => {
+  res.on('finish', () => {
+    console.log('REQ', req.method, req.originalUrl, '->', res.statusCode);
+  });
+  next();
+});
 // ── Security Middleware ──────────────────────────────────────────────
 app.use(helmet());
 app.use(cors());
@@ -103,6 +109,7 @@ app.use('/chatList', protect, chatListRoutes);
 // ── Socket.IO Authentication ─────────────────────────────────────────
 const { verifyAccessToken } = require('./utils/tokenService');
 const presenceService = require('./socket/presenceServices');
+app.set('io', io);
 
 io.use((socket, next) => {
   const auth = socket.handshake.auth || {};
@@ -189,6 +196,10 @@ io.on('connection', async (socket) => {
     user_ids: presenceService.onlineIds().map(Number),
   });
 });
+const registerChatSocket = require('./socket/chatSocket'); // use your real filename
+
+app.set('io', io);
+registerChatSocket(io);
 
 // server.listen(PORT, () => {
 //     console.log(`Server running on port ${PORT}`);

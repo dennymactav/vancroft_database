@@ -3,41 +3,37 @@
  *
  *  Flutter app (REST saves the message, socket only relays it)
  *    in : join_chat, check_presence, chat_message
- *    out: chat_message, user_status, user_joined, user_left
+ *    out: chat_message, user_status, user_joined, user_left, session_renewed
  *
- *  Your existing protocol (socket saves the message via ChatList)
+ *  Socket-save protocol (socket saves the message via ChatList)
  *    in : send_message, send_attachment
  *    out: receive_message, message_ack, message_error
  *
  *  Legacy presence events still emitted: user:online, user:offline
  */
 const { verifyAccessToken } = require('../utils/tokenService');
-const presence = require('../services/presenceService');
+const presence = require('./presenceServices');
 const ChatList = require('../models/ChatList');
 
-// Keep true until every client sends a JWT (`auth: { token }`), then set
-// ALLOW_UNAUTHENTICATED_SOCKETS=false in .env to stop trusting a client-sent userId.
+// Set ALLOW_UNAUTHENTICATED_SOCKETS=false once every client sends a JWT.
 const ALLOW_UNAUTHENTICATED = process.env.ALLOW_UNAUTHENTICATED_SOCKETS !== 'false';
+
+// Latest renewal per conversation, replayed to anyone who joins later.
+// In memory only: cleared on restart and not shared between server instances.
+const latestSessions = new Map();
 
 const toInt = (v) => {
   const n = parseInt(v, 10);
   return Number.isNaN(n) ? null : n;
 };
 
-const watchersRoom = (id) => `watchers:${id}`; // sockets that want to know id's online status
-
+const watchersRoom = (id) => `watchers:${id}`;
+const pairRoom = (clientId, lawyerId) => `chat:c${clientId}-l${lawyerId}`;
 const validChatId = (c) => c !== undefined && c !== null && c !== 'null' && String(c).trim() !== '';
 
-/**
- * A conversation can be addressed two ways, and different clients know different
- * things, so a socket joins EVERY room it can derive and messages go to all of
- * them (Socket.IO delivers once per socket even if it is in several of the rooms):
- *   - chat:c<client>-l<lawyer>  — Flutter (always knows both ids)
- *   - chat:<chatId>             — clients that only know the chat id
- */
 function resolveRooms({ clientId, lawyer_id, chatId, userId, targetId }) {
   const rooms = [];
-  if (clientId !== null && lawyer_id !== null) rooms.push(`chat:c${clientId}-l${lawyer_id}`);
+  if (clientId !== null && lawyer_id !== null) rooms.push(pairRoom(clientId, lawyer_id));
   if (validChatId(chatId)) rooms.push(`chat:${chatId}`);
   if (rooms.length === 0 && targetId !== null && targetId !== undefined) {
     const [a, b] = [userId, targetId].sort((x, y) => x - y);
@@ -72,9 +68,8 @@ module.exports = function registerChatSocket(io) {
 
       let userId = null;
       if (token) {
-        userId = toInt(verifyAccessToken(token).id); 
-        console.log('Socket authenticated userId:', userId); // throws if invalid/expired
-        // throws if invalid/expired
+        userId = toInt(verifyAccessToken(token).id); // throws if invalid/expired
+        console.log('Socket authenticated userId:', userId);
       } else if (ALLOW_UNAUTHENTICATED) {
         userId = toInt(auth.userId ?? q.user_id);
       }
@@ -95,20 +90,22 @@ module.exports = function registerChatSocket(io) {
     const userId = socket.userId;
     console.log(`User connected: ${userId} (${socket.id})`);
 
-    // IMPORTANT: register every handler BEFORE any `await`. Clients emit
-    // join_chat the instant they connect; handlers attached after an await
-    // can miss it.
-
-    // ───────────── presence / rooms ─────────────
+    // Register every handler BEFORE any await.
 
     socket.on('join_chat', async (payload = {}) => {
       try {
-        const targetId = toInt(payload.target_id) ?? socket.targetId; // other person's USER id
+        const targetId = toInt(payload.target_id) ?? socket.targetId;
         socket.targetId = targetId;
         const rooms = ensureRooms(socket, { ...payload, chat_id: payload.chat_id ?? socket.chatId });
         if (targetId !== null) socket.join(watchersRoom(targetId));
 
         socket.to(rooms).emit('user_joined', { user_id: userId });
+
+        // Send a renewal this client may have missed while disconnected.
+        const session = latestSessions.get(
+          pairRoom(toInt(payload.client_id), toInt(payload.lawyer_id))
+        );
+        if (session) socket.emit('session_renewed', session);
 
         if (targetId !== null) {
           socket.emit('user_status', {
@@ -125,10 +122,9 @@ module.exports = function registerChatSocket(io) {
       try {
         const targetId = toInt(payload.user_id);
         if (targetId === null) return;
-        socket.join(watchersRoom(targetId)); // get future changes too
-             console.log('cek presence chatsocket');
-   
-     const emit=   socket.emit('user_status', {
+        socket.join(watchersRoom(targetId));
+
+        socket.emit('user_status', {
           user_id: targetId,
           status: (await presence.isOnline(targetId)) ? 'online' : 'offline',
         });
@@ -152,7 +148,6 @@ module.exports = function registerChatSocket(io) {
           created_at: new Date().toISOString(),
         };
 
-        // Other participant(s) only: the Flutter screen already shows its own bubble.
         socket.to(rooms).emit('chat_message', message);
         if (typeof ack === 'function') ack({ ok: true, message });
       } catch (err) {
@@ -161,10 +156,10 @@ module.exports = function registerChatSocket(io) {
       }
     });
 
-    // ───────────── Your protocol: socket saves the message ─────────────
+    // ───────────── Socket-save protocol ─────────────
 
     socket.on('send_message', async (payload = {}) => {
-      const { tempId } = payload; // (was undefined before -> ReferenceError after the save)
+      const { tempId } = payload;
       try {
         const text = typeof payload.text === 'string' ? payload.text.trim() : '';
         if (!text) throw new Error('Empty message');
@@ -183,8 +178,6 @@ module.exports = function registerChatSocket(io) {
 
         if (validChatId(chatId)) await ChatList.updateLastMessage(chatId, text, true);
 
-        // Same behaviour as before: everyone in the conversation (sender included)
-        // gets receive_message, and the sender also gets the ack for its tempId.
         io.to(rooms).emit('receive_message', message);
         socket.emit('message_ack', { tempId, message });
       } catch (error) {
@@ -200,9 +193,7 @@ module.exports = function registerChatSocket(io) {
         const chatId = payload.chatId ?? payload.chat_id;
         if (!validChatId(chatId) || !fileUrl) throw new Error('chatId and fileUrl are required');
 
-        // A blob:/data:/file: URL only exists on the sender's device, so every
-        // other participant would get a broken file. Upload first (REST/S3),
-        // then send the resulting public URL here.
+        // Local URLs only exist on the sender's device.
         if (/^(blob|data|file):/i.test(fileUrl)) {
           throw new Error('fileUrl must be an uploaded URL, not a local blob/file URL');
         }
@@ -211,7 +202,7 @@ module.exports = function registerChatSocket(io) {
 
         const message = await ChatList.create({
           chat_id: chatId,
-          sender_id: userId, // from the verified connection, not the payload
+          sender_id: userId,
           type: 'attachment',
           file_name: fileName,
           file_type: fileType,
@@ -238,22 +229,48 @@ module.exports = function registerChatSocket(io) {
 
         if (await presence.setOffline(userId)) {
           io.to(watchersRoom(userId)).emit('user_status', { user_id: userId, status: 'offline' });
-          socket.broadcast.emit('user:offline', { userId }); // legacy event
+          socket.broadcast.emit('user:offline', { userId });
         }
       } catch (err) {
         console.error('disconnect error:', err);
       }
     });
 
-    // ───────────── mark online (after handlers are attached) ─────────────
+    // ───────────── mark online ─────────────
     presence
       .setOnline(userId)
       .then((firstSocket) => {
         if (firstSocket) {
           io.to(watchersRoom(userId)).emit('user_status', { user_id: userId, status: 'online' });
-          socket.broadcast.emit('user:online', { userId }); // legacy event
+          socket.broadcast.emit('user:online', { userId });
         }
       })
       .catch((err) => console.error('setOnline error:', err));
   });
+};
+
+/** Call this AFTER request_time / requested_time is saved in the database. */
+module.exports.notifySessionRenewed = (io, data) => {
+  const clientId = toInt(data.client_id);
+  const lawyerId = toInt(data.lawyer_id);
+  const requestedTime = data.requested_time ?? data.request_time;
+  const requestedDate = data.requested_date ?? data.request_date;
+
+  if (clientId === null || lawyerId === null || !requestedTime) {
+    console.warn('notifySessionRenewed skipped, missing data:', data);
+    return;
+  }
+
+  const room = pairRoom(clientId, lawyerId);
+  const session = {
+    client_id: clientId,
+    lawyer_id: lawyerId,
+    requested_time: requestedTime,
+    requested_date: requestedDate,
+  };
+
+  latestSessions.set(room, session);
+  io.to(room).emit('session_renewed', session);
+
+  console.log('notifySessionRenewed', session, 'listeners:', io.sockets.adapter.rooms.get(room)?.size ?? 0);
 };
