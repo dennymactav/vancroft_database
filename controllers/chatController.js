@@ -3,7 +3,7 @@ const pool = require("../config/db");
 const { mapChatRow, mapMessageRow } = require("../utils/mapRow");
 
 
-const ALLOWED_COLUMNS = ["id", "user_id", "chat_id", "title", "last_message", "last_message_at", "created_at", "updated_at", "lawyer_id", "client_id"];
+const ALLOWED_COLUMNS = ["id", "user_id", "chat_id", "title", "last_message", "last_message_at","lawyer_user_id" ,"created_at", "updated_at", "lawyer_id", "client_id"];
 // Columns from concierge_requests, prefixed with the "c" alias
 const REQUEST_SELECT = ALLOWED_COLUMNS.map(col => `c.${col}`).join(', ');
 
@@ -121,7 +121,9 @@ if(client_id)
 //     "persistLastMessage" call in Chat.js (kept in sync if a socket drops) -> { chat_id, last_message, last_message_at }
 async function createOrTouchChat(req, res) {
   try {
-    const { chat_id, lawyer_id, user_id, last_message, last_message_at, client_message, lawyer_message } = req.body;
+    const { chat_id, lawyer_id, user_id, last_message, last_message_at, client_message, 
+      lawyer_user_id, client_id, client_name, lawyer_name,
+      lawyer_message } = req.body;
     console.log("createOrTouchChat called with:", req.body);
 
     if (chat_id) {
@@ -166,13 +168,15 @@ async function createOrTouchChat(req, res) {
     }
 
     const [result] = await pool.query(
-      `INSERT INTO chat_list ( user_id, lawyer_id, last_message, last_message_at)
-       VALUES (?, ?, ?, ?  )`,
+      `INSERT INTO chat_list ( user_id, lawyer_id, last_message, last_message_at,lawyer_user_id)
+       VALUES (?, ?, ?, ? ,? )`,
       [
         user_id || null,
         lawyer_id || null,
         last_message || "",
         last_message_at || new Date(),
+            lawyer_user_id || null,
+    
       ]
     );
 
@@ -195,7 +199,7 @@ async function createOrTouchChat(req, res) {
 // body: { messages: [ { sender_id, text, type, file_name, file_type, file_url }, ... ] }
 async function uploadChatAttachment(req, res) {
   try {
-    const { chat_id, client_id, lawyer_id, client_message ,role,client_name,lawyer_name,chatId} = req.body;
+    const { chat_id, client_id, lawyer_id, client_message ,role,client_name,lawyer_name,chatId,lawyer_user_id} = req.body;
 
     if (!client_id || !lawyer_id) {
       return res.status(400).json({ error: "client_id and lawyer_id are required" });
@@ -272,8 +276,8 @@ async function uploadChatAttachment(req, res) {
       const encodedMessages = JSON.stringify(contentItems);
 
       const [result] = await pool.query(
-        "INSERT INTO chat_list (lawyer_id, client_id,client_name,lawyer_name, message, last_message, client_message, last_message_at) VALUES (?, ?, ?, ?, ?,?,?, NOW())",
-        [lawyer_id, client_id, client_name,lawyer_name,  encodedMessages, encodedMessages, encodedMessages]
+        "INSERT INTO chat_list (lawyer_id, client_id,client_name,lawyer_name, message, last_message, client_message, last_message_at,lawyer_user_id) VALUES (?, ?, ?, ?, ?,?,?, NOW(),?)",
+        [lawyer_id, client_id, client_name,lawyer_name,  encodedMessages, encodedMessages, encodedMessages, lawyer_user_id]
       );
       threadId = result.insertId;
     }

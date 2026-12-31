@@ -66,7 +66,7 @@ notifySessionRenewed(req.app.get('io'), {
         }
 
 
-            user = await concriege_list.create(req.body);
+           if(!exist) user = await concriege_list.create(req.body);
 
        
 
