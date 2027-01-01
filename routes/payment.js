@@ -54,8 +54,7 @@ const { baseUploadDir, tempUploadDir } = upload;
 const insertpayment = async (req, res) => {
     try {
         const {  ...data } = req.body;
-        console.log('Received payment data:', data);
-
+    
         // 1. Create payment first
         // Sequelize will generate the auto-increment ID
         const create = await payment.create(data);

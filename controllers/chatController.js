@@ -201,6 +201,10 @@ async function uploadChatAttachment(req, res) {
   try {
     const { chat_id, client_id, lawyer_id, client_message ,role,client_name,lawyer_name,chatId,lawyer_user_id} = req.body;
 
+        console.log('Received payment data:', lawyer_name);
+
+
+
     if (!client_id || !lawyer_id) {
       return res.status(400).json({ error: "client_id and lawyer_id are required" });
     }

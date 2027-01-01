@@ -1,7 +1,7 @@
 const pool = require('../config/db');
 
 
-const ALLOWED_COLUMNS = ["id", "user_id", "chat_id", "title", "last_message", "last_message_at","lawyer_user_id" ,"created_at", "updated_at", "lawyer_id", "client_id"];
+const ALLOWED_COLUMNS = ["id", "user_id", "chat_id", "title", "last_message", "last_message_at","lawyer_user_id" ,"created_at", "updated_at", "lawyer_id", "client_id","lawyer_name", "client_name"];
 
 const ChatList = {
     async fetchAll({ page = 1, limit = 20, status, priority } = {}) {

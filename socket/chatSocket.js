@@ -123,6 +123,7 @@ module.exports = function registerChatSocket(io) {
         const targetId = toInt(payload.user_id);
         if (targetId === null) return;
         socket.join(watchersRoom(targetId));
+     //   console.log('target id ', targetId);
 
         socket.emit('user_status', {
           user_id: targetId,
@@ -166,11 +167,15 @@ module.exports = function registerChatSocket(io) {
 
         const chatId = payload.chatId ?? payload.chat_id ?? null;
         const rooms = ensureRooms(socket, payload);
+        console.log('pay load:', json.stringify(payload), );
 
         const message = await ChatList.create({
           chat_id: chatId,
           lawyer_id: toInt(payload.lawyer_id),
           client_id: toInt(payload.client_id),
+          lawyer_name: payload.lawyer_name,
+          client_name: payload.client_name,
+          lawyer_user_id: toInt(payload.lawyer_user_id),
           text,
           type: 'text',
           status: 'sent',
