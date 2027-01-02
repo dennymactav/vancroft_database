@@ -425,31 +425,21 @@ async function getChatMessagesLawyer(req, res) {
       return res.status(400).json({ error: "lawyer_id or client_id is required" });
     }
 
-    const fromClause = `
-      FROM chat_list c
-  JOIN list_lawyer l
-    ON l.id = c.lawyer_id
-  LEFT JOIN concierge_requests cr
-    ON cr.client_id = c.client_id
-   OR cr.lawyer_id = l.id      -- adjust to l.userid / cr.user_id per your data
-  WHERE ${conditions.join(" AND ")}
-`;
-    const fromClause1 = `
+  const fromClause = `
   FROM chat_list c
   JOIN list_lawyer l
     ON l.id = c.lawyer_id
-      LEFT JOIN concierge_requests cr
-        ON cr.id = (
-          SELECT MAX(x.id)
-          FROM concierge_requests x
-    WHERE x.client_id = c.client_id
-      AND  x.lawyer_id = c.lawyer_id
-        )
-    RIGHT JOIN list_lawyer l
-        ON  c.lawyer_id = l.id
-      WHERE ${conditions.join(" AND ")}
-    `;
+  LEFT JOIN concierge_requests cr
+    ON cr.id = (
+      SELECT MAX(x.id)
+      FROM concierge_requests x
+      WHERE x.client_id = c.client_id
+        AND x.lawyer_id = c.lawyer_id
+    )
+  WHERE ${conditions.join(" AND ")}
+`;
 
+    
     const query = `
       SELECT
         c.*,
