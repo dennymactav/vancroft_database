@@ -18,6 +18,34 @@ const concriege = async (req, res) => {
         });
     }
 }
+
+
+
+const updateConcrige = async (req, res) => {
+    try {
+         const { id } = req.params;   
+        const {  ...data } = req.body; // id + fields to update come in the body
+
+        if (!id) {
+            return res.status(400).json({ error: 'concriege id is required' });
+        }
+
+       
+        // handle newly uploaded files (multer)
+       
+        const updated = await concriege_list.update(id, data);
+
+        if (!updated) {
+            return res.status(400).json({ error: 'No valid fields provided to update' });
+        }
+
+        res.json(updated);
+    } catch (error) {
+        res.status(500).json({
+            error: error.message
+        });
+    }
+}
 const concriege_data = async (req, res) => {
     try {
         const { page, limit, description ,status_available,status_payment,id,lawyer_id,avatar } = req.body; // was req.query
@@ -37,7 +65,7 @@ const register = async (req, res) => {
     try {
         const { id, user_id, subject, description, assigned_to, client_name, contact_email, contact_phone, requested_date, case_name, requested_time, created_at, updated_at, client_id, lawyer_id, lawyer_name,lawyer_price } = req.body;
         // Compress with Sharp
-        var user;
+        var data;
         //   console.log('exist concriege',JSON.stringify(req.body));
    
 
@@ -66,7 +94,7 @@ notifySessionRenewed(req.app.get('io'), {
         }
 
 
-           if(!exist) user = await concriege_list.create(req.body);
+           if(!exist) data = await concriege_list.create(req.body);
 
        
 
@@ -75,10 +103,10 @@ notifySessionRenewed(req.app.get('io'), {
         res.status(201).json({
             success: true,
             
-            user: {
-                id: user.id,
-                name: user.username,
-                email: user.email
+            data: {
+                id: data.id,
+                name: data.username,
+                email: data.email
             }
         });
       //  console.log('concriege submited:', JSON.stringify(user));
@@ -95,6 +123,7 @@ router.post('/concierge-requests', register);
 
 router.post('/', concriege);
 router.post('/concriege_data', concriege_data);
+router.put('/update_concriege/:id', updateConcrige);
 
 
 //router.get('/image/:filename', authController.viewImage);
